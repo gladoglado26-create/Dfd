@@ -13,45 +13,67 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/contexts/AuthContext";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useColors } from "@/hooks/useColors";
-
-const SETTINGS_SECTIONS = [
-  {
-    title: "Account",
-    items: [
-      { icon: "person-outline", label: "Edit Profile", route: "/edit-profile" },
-      { icon: "shield-checkmark-outline", label: "Verification / KYC", route: "/verify" },
-      { icon: "analytics-outline", label: "Seller Dashboard", route: "/dashboard" },
-    ],
-  },
-  {
-    title: "Payments",
-    items: [
-      { icon: "wallet-outline", label: "Wallet & Payments", route: null, badge: "Soon" },
-      { icon: "rocket-outline", label: "Boost Listings", route: "/boost" },
-    ],
-  },
-  {
-    title: "Privacy & Security",
-    items: [
-      { icon: "lock-closed-outline", label: "Change Password", route: "/(auth)/forgot-password" },
-      { icon: "notifications-outline", label: "Notifications", route: "/notifications" },
-    ],
-  },
-  {
-    title: "Support",
-    items: [
-      { icon: "help-circle-outline", label: "Help Center", route: null },
-      { icon: "document-text-outline", label: "Terms & Conditions", route: "/terms" },
-      { icon: "information-circle-outline", label: "About Sellora", route: "/about" },
-    ],
-  },
-];
+import { LANGUAGES } from "@/lib/i18n";
 
 export default function SettingsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user, profile, signOut } = useAuth();
+  const { language } = useLanguage();
+  const { userCurrency } = useCurrency();
+
+  const langInfo = LANGUAGES.find((l) => l.code === language);
+
+  const SETTINGS_SECTIONS = [
+    {
+      title: "Account",
+      items: [
+        { icon: "person-outline", label: "Edit Profile", route: "/edit-profile" },
+        { icon: "shield-checkmark-outline", label: "Verification / KYC", route: "/verify" },
+        { icon: "analytics-outline", label: "Seller Dashboard", route: "/dashboard" },
+        { icon: "trending-up-outline", label: "Trust Score", route: "/trust-score", badge: profile?.trust_score ? `${Math.round(profile.trust_score)}/100` : null },
+      ],
+    },
+    {
+      title: "Preferences",
+      items: [
+        { icon: "language-outline", label: "Language", route: "/language-settings", badge: langInfo ? `${langInfo.flag} ${langInfo.nativeName}` : null },
+        { icon: "cash-outline", label: "Currency", route: "/currency-settings", badge: userCurrency },
+      ],
+    },
+    {
+      title: "Payments",
+      items: [
+        { icon: "wallet-outline", label: "Wallet & Payments", route: null, badge: profile?.wallet_balance != null ? `$${Number(profile.wallet_balance).toFixed(2)}` : null },
+        { icon: "rocket-outline", label: "Boost Listings", route: "/boost" },
+      ],
+    },
+    {
+      title: "Privacy & Security",
+      items: [
+        { icon: "lock-closed-outline", label: "Change Password", route: "/(auth)/forgot-password" },
+        { icon: "notifications-outline", label: "Notifications", route: "/notifications" },
+        { icon: "document-text-outline", label: "Appeal Status", route: "/appeal-status" },
+      ],
+    },
+    {
+      title: "Support",
+      items: [
+        { icon: "help-circle-outline", label: "Help Center", route: null },
+        { icon: "document-text-outline", label: "Terms & Conditions", route: "/terms" },
+        { icon: "information-circle-outline", label: "About Sellora", route: "/about" },
+      ],
+    },
+    ...(profile?.is_admin ? [{
+      title: "Administration",
+      items: [
+        { icon: "shield-half-outline", label: "Admin Panel", route: "/admin", badge: "ADMIN" },
+      ],
+    }] : []),
+  ];
 
   const handleDeleteAccount = () => {
     Alert.alert(
@@ -67,6 +89,8 @@ export default function SettingsScreen() {
       ]
     );
   };
+
+  const trustColor = (profile?.trust_score ?? 50) >= 70 ? "#10B981" : (profile?.trust_score ?? 50) >= 40 ? "#F59E0B" : "#EF4444";
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -88,8 +112,22 @@ export default function SettingsScreen() {
               <Text style={styles.userAvatarLetter}>{profile.display_name.charAt(0).toUpperCase()}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.userName, { color: colors.foreground }]}>{profile.display_name}</Text>
+              <View style={styles.nameRow}>
+                <Text style={[styles.userName, { color: colors.foreground }]}>{profile.display_name}</Text>
+                {profile.is_verified && <Ionicons name="shield-checkmark" size={16} color="#3B82F6" />}
+                {profile.is_admin && (
+                  <View style={[styles.adminBadge, { backgroundColor: "#FF6B0020" }]}>
+                    <Text style={styles.adminBadgeText}>ADMIN</Text>
+                  </View>
+                )}
+              </View>
               <Text style={[styles.userEmail, { color: colors.mutedForeground }]}>{user.email}</Text>
+              <View style={styles.trustRow}>
+                <View style={[styles.trustBar, { backgroundColor: colors.muted }]}>
+                  <View style={{ width: `${profile.trust_score ?? 50}%`, height: 4, backgroundColor: trustColor, borderRadius: 2 }} />
+                </View>
+                <Text style={[styles.trustLabel, { color: trustColor }]}>Trust: {Math.round(profile.trust_score ?? 50)}</Text>
+              </View>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.mutedForeground} />
           </Pressable>
@@ -120,8 +158,8 @@ export default function SettingsScreen() {
                   </View>
                   <Text style={[styles.itemLabel, { color: colors.foreground }]}>{item.label}</Text>
                   {(item as any).badge && (
-                    <View style={[styles.badge, { backgroundColor: colors.muted }]}>
-                      <Text style={[styles.badgeText, { color: colors.mutedForeground }]}>{(item as any).badge}</Text>
+                    <View style={[styles.badge, { backgroundColor: (item as any).badge === "ADMIN" ? "#FF6B0020" : colors.muted }]}>
+                      <Text style={[styles.badgeText, { color: (item as any).badge === "ADMIN" ? "#FF6B00" : colors.mutedForeground }]} numberOfLines={1}>{(item as any).badge}</Text>
                     </View>
                   )}
                   <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
@@ -145,7 +183,7 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        <Text style={[styles.version, { color: colors.mutedForeground }]}>Sellora v1.0.0 · Made with care for Africa & beyond</Text>
+        <Text style={[styles.version, { color: colors.mutedForeground }]}>Sellora v2.0.0 · Made with care for the world</Text>
       </ScrollView>
     </View>
   );
@@ -158,15 +196,21 @@ const styles = StyleSheet.create({
   userCard: { flexDirection: "row", alignItems: "center", margin: 16, borderRadius: 14, borderWidth: 1, padding: 16, gap: 12 },
   userAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   userAvatarLetter: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 20 },
-  userName: { fontFamily: "Inter_600SemiBold", fontSize: 16, marginBottom: 2 },
-  userEmail: { fontFamily: "Inter_400Regular", fontSize: 13 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
+  userName: { fontFamily: "Inter_600SemiBold", fontSize: 16 },
+  userEmail: { fontFamily: "Inter_400Regular", fontSize: 13, marginBottom: 6 },
+  trustRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  trustBar: { flex: 1, height: 4, borderRadius: 2, overflow: "hidden" },
+  trustLabel: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
+  adminBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  adminBadgeText: { color: "#FF6B00", fontFamily: "Inter_700Bold", fontSize: 10, letterSpacing: 0.5 },
   section: { paddingHorizontal: 16, marginBottom: 20 },
   sectionTitle: { fontFamily: "Inter_500Medium", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 8, marginLeft: 4 },
   sectionCard: { borderRadius: 14, borderWidth: 1, overflow: "hidden" },
   item: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
   itemIcon: { width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   itemLabel: { flex: 1, fontFamily: "Inter_500Medium", fontSize: 15 },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, marginRight: 4 },
+  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, marginRight: 4, maxWidth: 100 },
   badgeText: { fontFamily: "Inter_500Medium", fontSize: 11 },
   dangerBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, borderRadius: 14, borderWidth: 1, paddingVertical: 14 },
   dangerText: { fontFamily: "Inter_600SemiBold", fontSize: 15 },

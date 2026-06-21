@@ -20,7 +20,7 @@ export const LANGUAGES = [
   { code: "id", name: "Indonesian", nativeName: "Bahasa Indonesia", rtl: false, flag: "🇮🇩" },
 ];
 
-type TranslationKey =
+export type TranslationKey =
   | "common.save" | "common.cancel" | "common.continue" | "common.submit" | "common.done"
   | "common.loading" | "common.back" | "common.ok" | "common.error" | "common.retry"
   | "common.search" | "common.close" | "common.edit" | "common.delete" | "common.report"

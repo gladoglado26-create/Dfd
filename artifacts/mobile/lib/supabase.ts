@@ -39,6 +39,16 @@ export type Profile = {
   review_count: number;
   created_at: string;
   wallet_balance: number;
+  trust_score: number;
+  verification_level: 1 | 2 | 3;
+  language_preference: string;
+  preferred_currency: string;
+  is_admin: boolean;
+  risk_score: number;
+  warning_count: number;
+  business_name: string | null;
+  business_address: string | null;
+  tax_id: string | null;
 };
 
 export type Product = {

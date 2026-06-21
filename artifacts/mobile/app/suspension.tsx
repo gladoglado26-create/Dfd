@@ -131,6 +131,30 @@ export default function SuspensionScreen() {
           </View>
         )}
 
+        {/* KYC Verification CTA */}
+        {profile?.verification_status !== "approved" && (
+          <Pressable
+            style={[styles.kycBtn, { borderColor: "#F59E0B", backgroundColor: "#F59E0B15" }]}
+            onPress={() => router.push("/verify" as any)}
+          >
+            <Ionicons name="shield-checkmark-outline" size={20} color="#F59E0B" />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.kycBtnTitle, { color: "#F59E0B" }]}>Verify Your Identity</Text>
+              <Text style={[styles.kycBtnSub, { color: "rgba(255,255,255,0.5)" }]}>KYC verification can help expedite your appeal</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#F59E0B" />
+          </Pressable>
+        )}
+
+        {/* Appeal Status link */}
+        <Pressable
+          style={[styles.appealBtn, { borderColor: "#3B82F6" }]}
+          onPress={() => router.push("/appeal-status" as any)}
+        >
+          <Ionicons name="time-outline" size={20} color="#3B82F6" />
+          <Text style={[styles.appealBtnText, { color: "#3B82F6" }]}>Track Appeal Status</Text>
+        </Pressable>
+
         <Pressable style={styles.signOutBtn} onPress={signOut}>
           <Text style={styles.signOutText}>Sign Out</Text>
         </Pressable>
@@ -161,4 +185,7 @@ const styles = StyleSheet.create({
   submitText: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 15 },
   signOutBtn: { padding: 12 },
   signOutText: { color: "rgba(255,255,255,0.4)", fontFamily: "Inter_400Regular", fontSize: 14 },
+  kycBtn: { width: "100%", flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 14, borderWidth: 1, padding: 14 },
+  kycBtnTitle: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  kycBtnSub: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 2 },
 });

@@ -15,6 +15,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { CurrencyProvider } from "@/contexts/CurrencyContext";
+import { LanguageProvider } from "@/contexts/LanguageContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -30,25 +32,32 @@ const queryClient = new QueryClient({
 function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-      <Stack.Screen name="welcome" options={{ headerShown: false, animation: "fade" }} />
-      <Stack.Screen name="about" options={{ headerShown: false }} />
-      <Stack.Screen name="terms" options={{ headerShown: false }} />
-      <Stack.Screen name="suspension" options={{ headerShown: false }} />
-      <Stack.Screen name="product/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="seller/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="chat/index" options={{ headerShown: false }} />
-      <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="notifications" options={{ headerShown: false }} />
-      <Stack.Screen name="search" options={{ headerShown: false }} />
-      <Stack.Screen name="settings" options={{ headerShown: false }} />
-      <Stack.Screen name="edit-profile" options={{ headerShown: false }} />
-      <Stack.Screen name="dashboard" options={{ headerShown: false }} />
-      <Stack.Screen name="verify" options={{ headerShown: false }} />
-      <Stack.Screen name="boost" options={{ headerShown: false }} />
-      <Stack.Screen name="near-me" options={{ headerShown: false }} />
-      <Stack.Screen name="filters" options={{ headerShown: false }} />
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="(auth)" />
+      <Stack.Screen name="welcome" options={{ animation: "fade" }} />
+      <Stack.Screen name="about" />
+      <Stack.Screen name="terms" />
+      <Stack.Screen name="suspension" />
+      <Stack.Screen name="product/[id]" />
+      <Stack.Screen name="seller/[id]" />
+      <Stack.Screen name="chat/index" />
+      <Stack.Screen name="chat/[id]" />
+      <Stack.Screen name="notifications" />
+      <Stack.Screen name="search" />
+      <Stack.Screen name="settings" />
+      <Stack.Screen name="edit-profile" />
+      <Stack.Screen name="dashboard" />
+      <Stack.Screen name="verify" />
+      <Stack.Screen name="boost" />
+      <Stack.Screen name="near-me" />
+      <Stack.Screen name="filters" />
+      <Stack.Screen name="order" />
+      <Stack.Screen name="product/edit" />
+      <Stack.Screen name="trust-score" />
+      <Stack.Screen name="appeal-status" />
+      <Stack.Screen name="admin" />
+      <Stack.Screen name="language-settings" />
+      <Stack.Screen name="currency-settings" />
     </Stack>
   );
 }
@@ -75,9 +84,13 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
-              <AuthProvider>
-                <RootLayoutNav />
-              </AuthProvider>
+              <LanguageProvider>
+                <CurrencyProvider>
+                  <AuthProvider>
+                    <RootLayoutNav />
+                  </AuthProvider>
+                </CurrencyProvider>
+              </LanguageProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
         </QueryClientProvider>

@@ -1,14 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Localization from "expo-localization";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { I18nManager } from "react-native";
+import { I18nManager, NativeModules, Platform } from "react-native";
 
 import { LANGUAGES, TranslationKey, createT, isRTL } from "@/lib/i18n";
 
 type LanguageContextType = {
   language: string;
   setLanguage: (code: string) => Promise<void>;
-  t: (key: any) => string;
+  t: (key: TranslationKey) => string;
   isRTL: boolean;
   languages: typeof LANGUAGES;
 };
@@ -18,13 +17,28 @@ const LanguageContext = createContext<LanguageContextType | null>(null);
 const STORAGE_KEY = "@sellora_language";
 
 function detectDeviceLanguage(): string {
-  const locales = Localization.getLocales?.() ?? [];
-  if (locales.length > 0) {
-    const tag = locales[0].languageTag ?? "";
-    const code = tag.split("-")[0].toLowerCase();
+  try {
+    let locale = "en";
+    if (Platform.OS === "ios") {
+      const settings = NativeModules.SettingsManager?.settings;
+      locale = settings?.AppleLocale ?? settings?.AppleLanguages?.[0] ?? "en";
+    } else if (Platform.OS === "android") {
+      locale = NativeModules.I18nManager?.localeIdentifier ?? "en";
+    }
+    const code = locale.split(/[-_]/)[0].toLowerCase();
     if (LANGUAGES.find((l) => l.code === code)) return code;
+  } catch {
+    // ignore
   }
   return "en";
+}
+
+function applyRTL(lang: string) {
+  const rtl = isRTL(lang);
+  if (I18nManager.isRTL !== rtl) {
+    I18nManager.allowRTL(rtl);
+    I18nManager.forceRTL(rtl);
+  }
 }
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
@@ -43,21 +57,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const applyRTL = (lang: string) => {
-    const rtl = isRTL(lang);
-    if (I18nManager.isRTL !== rtl) {
-      I18nManager.allowRTL(rtl);
-      I18nManager.forceRTL(rtl);
-    }
-  };
-
   const setLanguage = useCallback(async (code: string) => {
     await AsyncStorage.setItem(STORAGE_KEY, code);
     setLanguageState(code);
     applyRTL(code);
   }, []);
 
-  const t = useCallback(createT(language), [language]);
+  const t = useCallback((key: TranslationKey) => createT(language)(key), [language]);
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t, isRTL: isRTL(language), languages: LANGUAGES }}>
