@@ -1,0 +1,417 @@
+17. KYC Verification, Trust & Safety System
+
+KYC Verification Module
+
+Create a complete identity verification system.
+
+Verification Levels
+
+Level 1 – Basic User
+
+- Email verified
+- Phone verified
+- Can browse marketplace
+- Limited messaging
+
+Level 2 – Verified User
+
+Submit:
+
+- National ID
+- Passport
+- Driver's License
+
+Required:
+
+- Front document image
+- Back document image (if applicable)
+- Selfie verification
+- Liveness check
+
+Benefits:
+
+- Verified badge
+- Higher trust score
+- Increased listing limits
+- Wallet access
+
+Level 3 – Verified Seller
+
+Additional requirements:
+
+- Business information (optional)
+- Address verification
+- Tax details (country-specific)
+
+Benefits:
+
+- Seller verification badge
+- Premium seller status eligibility
+
+---
+
+KYC Verification Screens
+
+Start Verification Screen
+
+Display:
+
+- Verification benefits
+- Estimated review time
+- Privacy notice
+- Start button
+
+Document Upload Screen
+
+Options:
+
+- National ID
+- Passport
+- Driver License
+
+Upload:
+
+- Front image
+- Back image
+- Retake option
+
+Selfie Verification Screen
+
+- Camera capture
+- Face matching
+- Liveness detection
+
+Review Submission Screen
+
+Show:
+
+- Submitted documents
+- Status pending review
+
+Verification Status Screen
+
+Statuses:
+
+Pending Review
+
+- Under review message
+- Expected completion time
+
+Approved
+
+Display:
+
+- Verified badge
+- Approval date
+- Verification level
+- Continue button
+
+Rejected
+
+Display:
+
+- Rejection reason
+- Re-submit option
+- Support button
+
+---
+
+18. Global Marketplace Support
+
+Multi-Language Support
+
+Support all major languages including:
+
+- English
+- Swahili
+- French
+- Spanish
+- Arabic
+- Portuguese
+- German
+- Italian
+- Hindi
+- Chinese
+- Japanese
+- Korean
+- Russian
+- Turkish
+- Indonesian
+
+Features:
+
+- Auto language detection
+- Manual language selection
+- Product translation
+- Chat translation
+- Policy translation
+
+---
+
+Global Currency Support
+
+Support all countries and currencies.
+
+Features:
+
+- Local currency display
+- Automatic exchange conversion
+- Seller currency selection
+- Buyer local currency view
+- Multi-currency wallet
+
+Display:
+
+- Original price
+- Converted price
+
+Update exchange rates automatically.
+
+---
+
+19. Automated Trust & Safety Enforcement
+
+Auto Suspension System
+
+Create a risk scoring engine.
+
+Triggers include:
+
+Excessive User Reports
+
+- 10 valid reports from unique users
+
+Excessive Negative Feedback
+
+- 10 dislikes from unique users within review period
+
+Spam Messaging
+
+Detect:
+
+- Repeated messages
+- Bulk messaging
+- Copy-paste spam
+- Automated behavior
+
+Suspicious Accounts
+
+Detect:
+
+- Multiple accounts on same device
+- Device fingerprint abuse
+- Emulator abuse
+- VPN abuse patterns
+- Fake identities
+
+Payment Solicitation
+
+Detect messages containing:
+
+- Direct payment requests
+- Off-platform payment requests
+- Fraud indicators
+
+External Link Sharing
+
+Detect:
+
+- Scam links
+- Suspicious domains
+- Repeated external promotion
+
+---
+
+Automated Actions
+
+Warning Level
+
+- User notified
+- Educational warning displayed
+
+Temporary Restriction
+
+- Messaging restricted
+- Listing restricted
+
+Temporary Suspension
+
+Default:
+
+- 3 days suspension
+
+User can:
+
+- Submit appeal
+- Complete KYC verification
+
+Permanent Ban
+
+For severe or repeated violations.
+
+---
+
+20. Appeals System
+
+Appeal Screen
+
+Display:
+
+- Suspension reason
+- Evidence summary
+- Suspension duration
+
+Allow user to submit:
+
+Appeal Form
+
+Fields:
+
+- Explanation
+- Supporting evidence
+- File uploads
+- Contact information
+
+KYC Verification Option
+
+Prompt:
+"Verify your identity to help expedite review."
+
+---
+
+Appeal Status Tracking
+
+Statuses:
+
+Submitted
+
+Appeal received.
+
+Under Review
+
+Admin reviewing case.
+
+More Information Required
+
+Request additional documents.
+
+Approved
+
+Account restored.
+
+Rejected
+
+Suspension remains active.
+
+---
+
+21. Trust Score System
+
+Every account receives a trust score.
+
+Positive factors:
+
+- Verified identity
+- Successful sales
+- Positive ratings
+- Long account history
+- Completed transactions
+
+Negative factors:
+
+- Reports
+- Spam behavior
+- Suspensions
+- Fake listings
+- Chargebacks
+
+Trust score influences:
+
+- Search ranking
+- Listing limits
+- Messaging privileges
+- Boost eligibility
+
+---
+
+22. Moderation Dashboard
+
+Admin can review:
+
+- KYC submissions
+- Appeals
+- Suspensions
+- Reports
+- Trust scores
+- Fraud detection alerts
+- Spam detection alerts
+- Device abuse alerts
+
+Actions:
+
+- Approve
+- Reject
+- Request information
+- Suspend
+- Restore account
+
+All actions logged in audit history.
+
+---
+
+23. Suspension Result Screens
+
+Suspension Screen
+
+Display:
+
+- Account suspended
+- Reason
+- Suspension duration
+- Appeal button
+- Verify Identity button
+
+Appeal Approved Screen
+
+Display:
+
+- Appeal successful
+- Account restored
+- Trust score updated
+- Continue button
+
+KYC Approved Screen
+
+Display:
+
+- Identity verified
+- Verified badge unlocked
+- Marketplace access restored
+
+KYC Rejected Screen
+
+Display:
+
+- Verification failed
+- Reason
+- Resubmit button
+- Contact support button
+
+---
+
+24. Fraud Prevention
+
+Implement:
+
+- Device fingerprinting
+- IP monitoring
+- Behavioral analytics
+- Duplicate account detection
+- Fake review detection
+- Fake report detection
+- Referral abuse detection
+- Listing fraud detection
+- Account takeover protection
+- Login anomaly detection
+
+System should prioritize verified users and prevent abuse while allowing legitimate users to appeal and recover access.
