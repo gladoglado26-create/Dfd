@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { BOOST_TIERS, supabase } from "@/lib/supabase";
+import { initiateBoostPayment } from "@/lib/payments";
 
 export default function BoostScreen() {
   const colors = useColors();
@@ -31,53 +32,46 @@ export default function BoostScreen() {
   const selectedTier = BOOST_TIERS.find((t) => t.id === selected);
 
   const handleBoost = async () => {
-    if (!user || !selected || !selectedTier) return;
-    if (!productId) {
-      Alert.alert("Error", "No product selected");
-      return;
-    }
+    if (!user || !selected || !selectedTier || !productId) return;
 
-    const walletBalance = profile?.wallet_balance ?? 0;
-    if (walletBalance < selectedTier.price) {
-      Alert.alert(
-        "Insufficient Balance",
-        `You need $${selectedTier.price.toFixed(2)} but your wallet has $${walletBalance.toFixed(2)}. Please add funds first.`,
-        [{ text: "OK" }]
-      );
+    const email = user.email ?? profile?.email;
+    if (!email) {
+      Alert.alert("Email required", "Please update your profile with a valid email to use Paystack.");
       return;
     }
 
     setLoading(true);
-    try {
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + selectedTier.days);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-      await supabase.from("boosts").insert({
-        product_id: productId,
-        user_id: user.id,
+    try {
+      const result = await initiateBoostPayment({
+        productId,
         tier: selected,
-        price: selectedTier.price,
-        days: selectedTier.days,
-        expires_at: expiresAt.toISOString(),
-        status: "active",
+        email,
+        userId: user.id,
       });
 
-      await supabase.from("products").update({
-        is_boosted: true,
-        boost_expires_at: expiresAt.toISOString(),
-      }).eq("id", productId);
-
-      await supabase.from("profiles").update({
-        wallet_balance: walletBalance - selectedTier.price,
-      }).eq("id", user.id);
-
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert("Boost Activated!", `Your listing is now boosted for ${selectedTier.days} day${selectedTier.days > 1 ? "s" : ""} and will reach ${selectedTier.reach}.`, [
-        { text: "View Dashboard", onPress: () => router.push("/dashboard") },
-        { text: "OK", onPress: () => router.back() },
-      ]);
+      if (result.success) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Alert.alert(
+          "🚀 Boost Activated!",
+          `Your listing is now boosted! It will reach ${selectedTier.reach} over ${selectedTier.days} day${selectedTier.days > 1 ? "s" : ""}.`,
+          [
+            { text: "View Dashboard", onPress: () => router.push("/dashboard") },
+            { text: "OK", onPress: () => router.back() },
+          ]
+        );
+      } else if (result.pending) {
+        Alert.alert(
+          "Payment Processing",
+          "Your payment is being processed. Your boost will activate shortly — check your notifications.",
+          [{ text: "OK", onPress: () => router.back() }]
+        );
+      } else {
+        Alert.alert("Payment Failed", result.error);
+      }
     } catch (e: any) {
-      Alert.alert("Error", e.message);
+      Alert.alert("Error", e.message ?? "Something went wrong");
     } finally {
       setLoading(false);
     }
@@ -97,7 +91,7 @@ export default function BoostScreen() {
           <Ionicons name="rocket-outline" size={36} color="rgba(255,255,255,0.9)" />
           <View>
             <Text style={styles.heroTitle}>Reach more buyers</Text>
-            <Text style={styles.heroSub}>Boosted listings get priority placement</Text>
+            <Text style={styles.heroSub}>Powered by Paystack • Secure checkout</Text>
           </View>
         </View>
 
@@ -139,9 +133,10 @@ export default function BoostScreen() {
           <Text style={[styles.featureTitle, { color: colors.foreground }]}>All boosts include:</Text>
           {[
             "Priority placement in search results",
-            "Featured in home feed",
+            "Featured in home feed (Sponsored section)",
             "Highlighted in category browsing",
             "Boost badge on your listing",
+            "Real-time reach analytics in dashboard",
           ].map((f) => (
             <View key={f} style={styles.featureItem}>
               <Ionicons name="checkmark-circle-outline" size={16} color={colors.primary} />
@@ -150,17 +145,17 @@ export default function BoostScreen() {
           ))}
         </View>
 
-        <View style={[styles.walletInfo, { backgroundColor: colors.muted }]}>
-          <Ionicons name="wallet-outline" size={18} color={colors.mutedForeground} />
-          <Text style={[styles.walletText, { color: colors.mutedForeground }]}>
-            Wallet balance: <Text style={{ color: colors.foreground, fontFamily: "Inter_600SemiBold" }}>${(profile?.wallet_balance ?? 0).toFixed(2)}</Text>
+        <View style={[styles.payNote, { backgroundColor: "#10B98115", borderColor: "#10B981" }]}>
+          <Ionicons name="shield-checkmark-outline" size={18} color="#10B981" />
+          <Text style={[styles.payNoteText, { color: "#10B981" }]}>
+            Payments processed securely via Paystack. Boost fees are non-refundable after activation.
           </Text>
         </View>
       </ScrollView>
 
       <View style={[styles.footer, { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 0) + 16 }]}>
         <Pressable
-          style={[styles.boostBtn, { backgroundColor: selected ? colors.primary : colors.muted }]}
+          style={[styles.boostBtn, { backgroundColor: selected && !loading ? colors.primary : colors.muted }]}
           onPress={handleBoost}
           disabled={!selected || loading}
         >
@@ -168,9 +163,9 @@ export default function BoostScreen() {
             <ActivityIndicator color="#fff" />
           ) : (
             <>
-              <Ionicons name="rocket-outline" size={20} color={selected ? "#fff" : colors.mutedForeground} />
+              <Ionicons name="card-outline" size={20} color={selected ? "#fff" : colors.mutedForeground} />
               <Text style={[styles.boostBtnText, { color: selected ? "#fff" : colors.mutedForeground }]}>
-                {selected ? `Boost for $${selectedTier?.price.toFixed(2)}` : "Select a tier to continue"}
+                {selected ? `Pay $${selectedTier?.price.toFixed(2)} via Paystack` : "Select a tier to continue"}
               </Text>
             </>
           )}
@@ -200,9 +195,9 @@ const styles = StyleSheet.create({
   featureList: { borderRadius: 14, borderWidth: 1, padding: 16, gap: 10, marginTop: 4 },
   featureTitle: { fontFamily: "Inter_600SemiBold", fontSize: 15, marginBottom: 4 },
   featureItem: { flexDirection: "row", alignItems: "center", gap: 8 },
-  featureText: { fontFamily: "Inter_400Regular", fontSize: 13 },
-  walletInfo: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 10 },
-  walletText: { fontFamily: "Inter_400Regular", fontSize: 13 },
+  featureText: { fontFamily: "Inter_400Regular", fontSize: 13, flex: 1 },
+  payNote: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, borderRadius: 12, borderWidth: 1 },
+  payNoteText: { fontFamily: "Inter_400Regular", fontSize: 13, flex: 1, lineHeight: 19 },
   footer: { padding: 16, paddingTop: 12, borderTopWidth: 1 },
   boostBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 56, borderRadius: 16 },
   boostBtnText: { fontFamily: "Inter_700Bold", fontSize: 16 },

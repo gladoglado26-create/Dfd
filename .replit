@@ -22,3 +22,10 @@ timeoutMs = 20000
 [[ports]]
 localPort = 18115
 externalPort = 80
+
+[userenv]
+
+[userenv.shared]
+EXPO_PUBLIC_SUPABASE_URL = "https://kpsvlqgeqkqmxacnmxhh.supabase.co"
+EXPO_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtwc3ZscWdlcWtxbXhhY25teGhoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2MTE1NjQsImV4cCI6MjA5NzE4NzU2NH0.E8prwltNHim_B-q3fN3aXFyP0L3_ZNpEsJzJGmylNhQ"
+EXPO_PUBLIC_PAYSTACK_PUBLIC_KEY = "pk_live_eac6ab6a2694dc6cab6ff5bfdfeb3d46c1ada852"

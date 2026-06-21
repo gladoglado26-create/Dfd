@@ -96,13 +96,13 @@ export default function WelcomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [slide, setSlide] = React.useState(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval>>();
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     intervalRef.current = setInterval(() => {
       setSlide((s) => (s + 1) % SLIDES.length);
     }, 3000);
-    return () => clearInterval(intervalRef.current);
+    return () => { if (intervalRef.current !== null) clearInterval(intervalRef.current); };
   }, []);
 
   const current = SLIDES[slide];

@@ -10,6 +10,7 @@ import React, {
 } from "react";
 
 import { Profile, supabase } from "@/lib/supabase";
+import { registerPushToken } from "@/lib/notifications";
 
 type AuthContextType = {
   user: User | null;
@@ -33,10 +34,7 @@ function generateDisplayName(email: string): string {
   const localPart = email.split("@")[0];
   const parts = localPart.split(/[._\-0-9]+/).filter(Boolean);
   if (parts.length >= 2) {
-    return parts
-      .slice(0, 2)
-      .map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())
-      .join(" ");
+    return parts.slice(0, 2).map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join(" ");
   }
   return localPart.charAt(0).toUpperCase() + localPart.slice(1).toLowerCase();
 }
@@ -52,11 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const fetchProfile = useCallback(async (userId: string) => {
     try {
-      const { data } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", userId)
-        .single();
+      const { data } = await supabase.from("profiles").select("*").eq("id", userId).single();
       if (data) setProfile(data as Profile);
     } catch {
       // silent
@@ -72,23 +66,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const seen = await AsyncStorage.getItem("@sellora_welcome_seen");
       setHasSeenWelcome(seen === "true");
 
-      const {
-        data: { session: s },
-      } = await supabase.auth.getSession();
+      const { data: { session: s } } = await supabase.auth.getSession();
       setSession(s);
       setUser(s?.user ?? null);
-      if (s?.user) await fetchProfile(s.user.id);
+      if (s?.user) {
+        await fetchProfile(s.user.id);
+        registerPushToken(s.user.id).catch(() => {});
+      }
       setIsLoading(false);
     };
     init();
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, s) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, s) => {
       setSession(s);
       setUser(s?.user ?? null);
-      if (s?.user) await fetchProfile(s.user.id);
-      else setProfile(null);
+      if (s?.user) {
+        await fetchProfile(s.user.id);
+        registerPushToken(s.user.id).catch(() => {});
+      } else {
+        setProfile(null);
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -98,10 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (isLoading) return;
     const inAuth = segments[0] === "(auth)";
     const inTabs = segments[0] === "(tabs)";
-    const inOnboarding =
-      segments[0] === "welcome" ||
-      segments[0] === "about" ||
-      segments[0] === "terms";
+    const inOnboarding = segments[0] === "welcome" || segments[0] === "about" || segments[0] === "terms";
     const inSuspension = segments[0] === "suspension";
 
     if (!hasSeenWelcome && !inOnboarding) {
@@ -111,7 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else if (hasSeenWelcome && user && profile?.is_suspended && !inSuspension) {
       router.replace("/suspension");
     } else if (hasSeenWelcome && user && !inTabs && !inSuspension && !inOnboarding) {
-      router.replace("/(tabs)/");
+      router.replace("/(tabs)" as any);
     }
   }, [user, isLoading, hasSeenWelcome, segments, profile]);
 
@@ -150,11 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const verifyOtp = async (email: string, token: string) => {
-    const { error } = await supabase.auth.verifyOtp({
-      email,
-      token,
-      type: "email",
-    });
+    const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
     return { error: error?.message ?? null };
   };
 
@@ -174,23 +164,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        session,
-        profile,
-        isLoading,
-        hasSeenWelcome,
-        signIn,
-        signUp,
-        signOut,
-        refreshProfile,
-        markWelcomeSeen,
-        verifyOtp,
-        resendOtp,
-        resetPassword,
-      }}
-    >
+    <AuthContext.Provider value={{
+      user, session, profile, isLoading, hasSeenWelcome,
+      signIn, signUp, signOut, refreshProfile, markWelcomeSeen,
+      verifyOtp, resendOtp, resetPassword,
+    }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,0 +1,3 @@
+- [Sellora deployment & secrets](sellora-deployment.md) — deploy script needs Supabase project ref; API keys set via CLI secrets not hardcoded in client code.
+- [Mobile routing pattern](mobile-routing.md) — router.replace("/(tabs)/") causes TS error; use "/(tabs)" as any cast instead.
+- [expo-notifications permissions](expo-notifications-perm.md) — getPermissionsAsync() returns opaque type; cast to any and check .granted ?? .status === "granted" for compatibility.

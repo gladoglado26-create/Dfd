@@ -80,7 +80,7 @@ export default function OtpScreen() {
       inputRefs.current[0]?.focus();
     } else {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.replace("/(tabs)/");
+      router.replace("/(tabs)" as any);
     }
   };
 

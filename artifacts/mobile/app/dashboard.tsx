@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
-  FlatList,
   Platform,
   Pressable,
   RefreshControl,
@@ -30,7 +29,7 @@ const STATUS_COLORS: Record<string, string> = {
 export default function DashboardScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,10 +59,13 @@ export default function DashboardScreen() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  const handleAction = (product: Product, action: string) => {
+  const handleAction = (product: Product, action: "delete" | "archive" | "sold" | "active") => {
+    const labels: Record<string, string> = {
+      delete: "Delete", archive: "Archive", sold: "Mark as Sold", active: "Relist as Active",
+    };
     Alert.alert(
-      action === "delete" ? "Delete Listing" : action === "archive" ? "Archive Listing" : "Mark as Sold",
-      `${action === "delete" ? "Permanently delete" : action === "archive" ? "Archive" : "Mark as sold"} "${product.title}"?`,
+      `${labels[action]} Listing`,
+      `${labels[action]} "${product.title}"?`,
       [
         {
           text: "Confirm",
@@ -71,10 +73,9 @@ export default function DashboardScreen() {
           onPress: async () => {
             if (action === "delete") {
               await supabase.from("products").delete().eq("id", product.id);
-            } else if (action === "archive") {
-              await supabase.from("products").update({ status: "archived" }).eq("id", product.id);
             } else {
-              await supabase.from("products").update({ status: "sold" }).eq("id", product.id);
+              const statusMap: Record<string, string> = { archive: "archived", sold: "sold", active: "active" };
+              await supabase.from("products").update({ status: statusMap[action] }).eq("id", product.id);
             }
             fetchData();
           },
@@ -106,8 +107,10 @@ export default function DashboardScreen() {
         </Pressable>
       </View>
 
-      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchData(); }} tintColor={colors.primary} />} contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}>
-        {/* Stats */}
+      <ScrollView
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchData(); refreshProfile(); }} tintColor={colors.primary} />}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
+      >
         <View style={styles.statsGrid}>
           {[
             { label: "Total Listings", value: stats.total, icon: "storefront-outline" },
@@ -123,16 +126,15 @@ export default function DashboardScreen() {
           ))}
         </View>
 
-        {/* Wallet */}
         <View style={[styles.walletCard, { backgroundColor: colors.primary }]}>
           <View>
             <Text style={styles.walletLabel}>Wallet Balance</Text>
             <Text style={styles.walletAmount}>{formatPrice(profile?.wallet_balance ?? 0, "USD")}</Text>
+            <Text style={styles.walletSub}>15% commission deducted from sales</Text>
           </View>
           <Ionicons name="wallet-outline" size={36} color="rgba(255,255,255,0.5)" />
         </View>
 
-        {/* Products */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.foreground }]}>My Listings</Text>
           {loading ? (
@@ -155,7 +157,7 @@ export default function DashboardScreen() {
                     <Ionicons name="image-outline" size={24} color={colors.mutedForeground} />
                   )}
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, paddingVertical: 8 }}>
                   <Text style={[styles.productTitle, { color: colors.foreground }]} numberOfLines={1}>{p.title}</Text>
                   <Text style={[styles.productPrice, { color: colors.primary }]}>{formatPrice(p.price, p.currency)}</Text>
                   <View style={styles.productMeta}>
@@ -163,22 +165,37 @@ export default function DashboardScreen() {
                       <Text style={[styles.statusText, { color: STATUS_COLORS[p.status] ?? "#6B7280" }]}>{p.status.replace("_", " ")}</Text>
                     </View>
                     <Text style={[styles.productViews, { color: colors.mutedForeground }]}>
-                      <Ionicons name="eye-outline" size={11} /> {p.view_count ?? 0}
+                      {p.view_count ?? 0} views
                     </Text>
                   </View>
                 </View>
                 <View style={styles.productActions}>
+                  <Pressable
+                    onPress={() => router.push({ pathname: "/product/edit", params: { id: p.id } })}
+                    style={[styles.actionBtn, { backgroundColor: `${colors.primary}20` }]}
+                  >
+                    <Ionicons name="pencil-outline" size={15} color={colors.primary} />
+                  </Pressable>
                   <Pressable onPress={() => router.push({ pathname: "/boost", params: { id: p.id } })} style={[styles.actionBtn, { backgroundColor: colors.accent }]}>
-                    <Ionicons name="rocket-outline" size={16} color={colors.primary} />
+                    <Ionicons name="rocket-outline" size={15} color={colors.primary} />
                   </Pressable>
-                  <Pressable onPress={() => handleAction(p, "sold")} style={[styles.actionBtn, { backgroundColor: "#10B98120" }]}>
-                    <Ionicons name="checkmark-outline" size={16} color="#10B981" />
-                  </Pressable>
-                  <Pressable onPress={() => handleAction(p, "archive")} style={[styles.actionBtn, { backgroundColor: "#F59E0B20" }]}>
-                    <Ionicons name="archive-outline" size={16} color="#F59E0B" />
-                  </Pressable>
+                  {p.status === "active" && (
+                    <Pressable onPress={() => handleAction(p, "sold")} style={[styles.actionBtn, { backgroundColor: "#10B98120" }]}>
+                      <Ionicons name="checkmark-outline" size={15} color="#10B981" />
+                    </Pressable>
+                  )}
+                  {p.status !== "archived" && p.status !== "sold" && (
+                    <Pressable onPress={() => handleAction(p, "archive")} style={[styles.actionBtn, { backgroundColor: "#F59E0B20" }]}>
+                      <Ionicons name="archive-outline" size={15} color="#F59E0B" />
+                    </Pressable>
+                  )}
+                  {(p.status === "archived" || p.status === "sold" || p.status === "rejected") && (
+                    <Pressable onPress={() => handleAction(p, "active")} style={[styles.actionBtn, { backgroundColor: "#10B98120" }]}>
+                      <Ionicons name="refresh-outline" size={15} color="#10B981" />
+                    </Pressable>
+                  )}
                   <Pressable onPress={() => handleAction(p, "delete")} style={[styles.actionBtn, { backgroundColor: "#EF444420" }]}>
-                    <Ionicons name="trash-outline" size={16} color="#EF4444" />
+                    <Ionicons name="trash-outline" size={15} color="#EF4444" />
                   </Pressable>
                 </View>
               </View>
@@ -202,7 +219,8 @@ const styles = StyleSheet.create({
   statLabel: { fontFamily: "Inter_400Regular", fontSize: 12 },
   walletCard: { marginHorizontal: 16, borderRadius: 16, padding: 20, flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
   walletLabel: { color: "rgba(255,255,255,0.8)", fontFamily: "Inter_400Regular", fontSize: 13, marginBottom: 4 },
-  walletAmount: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 28 },
+  walletAmount: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 28, marginBottom: 2 },
+  walletSub: { color: "rgba(255,255,255,0.6)", fontFamily: "Inter_400Regular", fontSize: 11 },
   section: { paddingHorizontal: 16 },
   sectionTitle: { fontFamily: "Inter_700Bold", fontSize: 18, marginBottom: 12 },
   loading: { fontFamily: "Inter_400Regular", fontSize: 14, padding: 20 },
@@ -218,8 +236,8 @@ const styles = StyleSheet.create({
   statusBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
   statusText: { fontFamily: "Inter_500Medium", fontSize: 11 },
   productViews: { fontFamily: "Inter_400Regular", fontSize: 12 },
-  productActions: { flexDirection: "row", gap: 6, paddingRight: 10 },
-  actionBtn: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  productActions: { flexDirection: "row", flexWrap: "wrap", gap: 5, paddingRight: 10, paddingVertical: 8, maxWidth: 120 },
+  actionBtn: { width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   authBtn: { paddingHorizontal: 32, paddingVertical: 14, borderRadius: 14 },
   authBtnText: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 16 },
 });

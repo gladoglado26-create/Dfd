@@ -1,8 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "https://placeholder.supabase.co";
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "placeholder-anon-key";
+
+export const SUPABASE_CONFIGURED = !!(
+  process.env.EXPO_PUBLIC_SUPABASE_URL &&
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY &&
+  !process.env.EXPO_PUBLIC_SUPABASE_URL.includes("placeholder")
+);
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
@@ -166,6 +172,45 @@ export function formatPrice(
   }).format(amount);
   return `${curr.symbol}${fmt}`;
 }
+
+export type Order = {
+  id: string;
+  buyer_id: string;
+  seller_id: string;
+  product_id: string;
+  amount: number;
+  currency: string;
+  commission: number;
+  seller_amount: number;
+  status: "pending" | "paid" | "failed" | "refunded";
+  payment_method: "paypal" | "paystack" | "wallet";
+  payment_id: string | null;
+  paypal_order_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Warning = {
+  id: string;
+  user_id: string;
+  chat_id: string | null;
+  message_id: string | null;
+  reason: string;
+  type: "phone_number" | "external_link" | "money_request" | "spam" | "scam";
+  acknowledged: boolean;
+  created_at: string;
+};
+
+export type BoostPayment = {
+  id: string;
+  user_id: string;
+  product_id: string;
+  tier: string;
+  amount: number;
+  paystack_ref: string | null;
+  status: "pending" | "paid" | "failed";
+  created_at: string;
+};
 
 export const BOOST_TIERS = [
   { id: "basic", name: "Basic", price: 0.5, days: 1, reach: "500 users", color: "#6B7280" },

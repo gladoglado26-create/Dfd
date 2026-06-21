@@ -279,17 +279,24 @@ export default function ProductDetailScreen() {
       {product.status !== "sold" && product.seller_id !== user?.id && (
         <View style={[styles.bottomBar, { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 0) + 12 }]}>
           <Pressable
+            style={[styles.saveBtn, { backgroundColor: colors.secondary }]}
+            onPress={handleSave}
+          >
+            <Ionicons name={isSaved ? "heart" : "heart-outline"} size={22} color="#fff" />
+          </Pressable>
+          <Pressable
             style={({ pressed }) => [styles.chatBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }]}
             onPress={handleChat}
           >
             <Ionicons name="chatbubble-outline" size={20} color="#fff" />
-            <Text style={styles.chatBtnText}>Message Seller</Text>
+            <Text style={styles.chatBtnText}>Chat</Text>
           </Pressable>
           <Pressable
-            style={[styles.boostBtn, { backgroundColor: colors.secondary }]}
-            onPress={handleSave}
+            style={({ pressed }) => [styles.buyBtn, { backgroundColor: "#0070BA", opacity: pressed ? 0.85 : 1 }]}
+            onPress={() => router.push({ pathname: "/order", params: { productId: id } })}
           >
-            <Ionicons name={isSaved ? "heart" : "heart-outline"} size={22} color="#fff" />
+            <Ionicons name="bag-outline" size={20} color="#fff" />
+            <Text style={styles.buyBtnText}>Buy Now</Text>
           </Pressable>
         </View>
       )}
@@ -344,8 +351,10 @@ const styles = StyleSheet.create({
   sellerNameRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 3 },
   sellerName: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
   sellerJoined: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 2 },
-  bottomBar: { position: "absolute", bottom: 0, left: 0, right: 0, flexDirection: "row", gap: 10, padding: 12, paddingTop: 12, borderTopWidth: 1 },
-  chatBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, borderRadius: 14 },
-  chatBtnText: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 16 },
-  boostBtn: { width: 52, height: 52, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  bottomBar: { position: "absolute", bottom: 0, left: 0, right: 0, flexDirection: "row", gap: 8, padding: 12, paddingTop: 12, borderTopWidth: 1 },
+  saveBtn: { width: 52, height: 52, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  chatBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 52, borderRadius: 14 },
+  chatBtnText: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 15 },
+  buyBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 52, borderRadius: 14 },
+  buyBtnText: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 15 },
 });

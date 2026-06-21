@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   FlatList,
+  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -18,6 +19,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { Chat, ChatMessage, supabase } from "@/lib/supabase";
+import { monitorMessage, sendPushNotification } from "@/lib/notifications";
+
+type Warning = { id: string; reason: string; type: string; created_at: string };
+
+const SHORTCUTS = [
+  "Is this still available?",
+  "What is your best price?",
+  "Can you deliver?",
+  "I am interested, let us meet.",
+  "Can I see more photos?",
+];
 
 export default function ChatDetailScreen() {
   const colors = useColors();
@@ -29,15 +41,9 @@ export default function ChatDetailScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [typingShortcut, setTypingShortcut] = useState("");
+  const [warning, setWarning] = useState<Warning | null>(null);
+  const [showShortcuts, setShowShortcuts] = useState(true);
   const flatRef = useRef<FlatList>(null);
-
-  const SHORTCUTS = [
-    "Is this still available?",
-    "What's your best price?",
-    "Can you deliver?",
-    "I'm interested, let's meet.",
-  ];
 
   const fetchChat = useCallback(async () => {
     if (!chatId) return;
@@ -56,7 +62,10 @@ export default function ChatDetailScreen() {
       .select("*")
       .eq("chat_id", chatId)
       .order("created_at", { ascending: false });
-    if (data) setMessages(data as ChatMessage[]);
+    if (data) {
+      setMessages(data as ChatMessage[]);
+      if (data.length > 0) setShowShortcuts(false);
+    }
   }, [chatId]);
 
   useEffect(() => {
@@ -67,35 +76,92 @@ export default function ChatDetailScreen() {
       .channel(`chat-${chatId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages", filter: `chat_id=eq.${chatId}` }, (payload) => {
         setMessages((prev) => [payload.new as ChatMessage, ...prev]);
+        setShowShortcuts(false);
       })
       .subscribe();
-    return () => { sub.unsubscribe(); };
-  }, [chatId, fetchChat, fetchMessages]);
+
+    const warnSub = supabase
+      .channel(`warnings-${user?.id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "warnings", filter: `user_id=eq.${user?.id}` }, (payload) => {
+        setWarning(payload.new as Warning);
+      })
+      .subscribe();
+
+    return () => { sub.unsubscribe(); warnSub.unsubscribe(); };
+  }, [chatId, fetchChat, fetchMessages, user?.id]);
 
   const sendMessage = async (text?: string) => {
-    const content = text ?? input.trim();
+    const content = (text ?? input).trim();
     if (!content || !user || !chatId) return;
-    setInput("");
+    if (!text) setInput("");
     setSending(true);
+    setShowShortcuts(false);
 
-    const msg = {
+    const { data: msg } = await supabase.from("chat_messages").insert({
       chat_id: chatId,
       sender_id: user.id,
       content,
       message_type: "text",
       is_read: false,
-    };
+    }).select().single();
 
-    await supabase.from("chat_messages").insert(msg);
-    await supabase.from("chats").update({ last_message: content, last_message_at: new Date().toISOString() }).eq("id", chatId);
+    await supabase.from("chats").update({
+      last_message: content,
+      last_message_at: new Date().toISOString(),
+    }).eq("id", chatId);
+
     setSending(false);
+
+    if (msg) {
+      monitorMessage(msg.id, chatId, user.id, content);
+    }
+
+    const other = getOtherUser();
+    if (other?.id) {
+      sendPushNotification(other.id, `New message from ${user.email?.split("@")[0] ?? "Someone"}`, content, {
+        type: "message",
+        chat_id: chatId,
+      });
+    }
   };
 
-  const handleBlock = () => {
-    Alert.alert("Block User", "Blocked users cannot message you.", [
-      { text: "Block", style: "destructive", onPress: () => Alert.alert("Blocked", "User blocked successfully.") },
+  const handleBlock = async () => {
+    const other = getOtherUser();
+    if (!other || !user) return;
+    await supabase.from("blocked_users").upsert({ user_id: user.id, blocked_user_id: other.id }, { onConflict: "user_id,blocked_user_id" });
+    Alert.alert("Blocked", `${other.display_name} has been blocked. They can no longer message you.`);
+  };
+
+  const handleReportUser = async () => {
+    const other = getOtherUser();
+    if (!other || !user) return;
+    Alert.alert("Report User", "Why are you reporting this user?", [
+      { text: "Scam or fraud", onPress: () => submitSellerReport(other.id, "scam") },
+      { text: "Harassment", onPress: () => submitSellerReport(other.id, "harassment") },
+      { text: "Spam", onPress: () => submitSellerReport(other.id, "spam") },
       { text: "Cancel", style: "cancel" },
     ]);
+  };
+
+  const submitSellerReport = async (sellerId: string, reason: string) => {
+    if (!user) return;
+    await supabase.from("seller_reports").upsert(
+      { reporter_id: user.id, seller_id: sellerId, reason, status: "pending" },
+      { onConflict: "reporter_id,seller_id" }
+    );
+
+    const { count } = await supabase.from("seller_reports").select("id", { count: "exact", head: true }).eq("seller_id", sellerId);
+    if ((count ?? 0) >= 5) {
+      const suspendUntil = new Date();
+      suspendUntil.setDate(suspendUntil.getDate() + 30);
+      await supabase.from("profiles").update({
+        is_suspended: true,
+        suspension_reason: "Auto-suspended: reported by 5 or more verified users",
+        suspension_expires_at: suspendUntil.toISOString(),
+      }).eq("id", sellerId);
+    }
+
+    Alert.alert("Reported", "Thank you. Our team will review this report.");
   };
 
   const handleDeleteChat = () => {
@@ -121,7 +187,6 @@ export default function ChatDetailScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border, paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) + 8 }]}>
         <Pressable onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color={colors.foreground} />
@@ -140,7 +205,7 @@ export default function ChatDetailScreen() {
         <Pressable
           onPress={() => Alert.alert("Options", undefined, [
             { text: "Block User", style: "destructive", onPress: handleBlock },
-            { text: "Report User", onPress: () => {} },
+            { text: "Report User", onPress: handleReportUser },
             { text: "Delete Chat", style: "destructive", onPress: handleDeleteChat },
             { text: "Cancel", style: "cancel" },
           ])}
@@ -149,7 +214,6 @@ export default function ChatDetailScreen() {
         </Pressable>
       </View>
 
-      {/* Product attachment */}
       {product && (
         <Pressable
           style={[styles.productBar, { backgroundColor: colors.accent, borderBottomColor: colors.border }]}
@@ -166,11 +230,7 @@ export default function ChatDetailScreen() {
         </Pressable>
       )}
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={{ flex: 1 }}
-        keyboardVerticalOffset={0}
-      >
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }} keyboardVerticalOffset={0}>
         <FlatList
           ref={flatRef}
           data={messages}
@@ -179,7 +239,6 @@ export default function ChatDetailScreen() {
           contentContainerStyle={{ padding: 12, gap: 8 }}
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
-          scrollEnabled={!!messages.length}
           renderItem={({ item }) => {
             const isMe = item.sender_id === user?.id;
             return (
@@ -204,28 +263,24 @@ export default function ChatDetailScreen() {
           }
         />
 
-        {/* Shortcuts */}
-        {messages.length === 0 && (
-          <View>
-            <FlatList
-              horizontal
-              data={SHORTCUTS}
-              keyExtractor={(s) => s}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ padding: 8, gap: 8 }}
-              renderItem={({ item }) => (
-                <Pressable
-                  style={[styles.shortcut, { backgroundColor: colors.accent, borderColor: colors.primary }]}
-                  onPress={() => sendMessage(item)}
-                >
-                  <Text style={[styles.shortcutText, { color: colors.primary }]}>{item}</Text>
-                </Pressable>
-              )}
-            />
-          </View>
+        {showShortcuts && (
+          <FlatList
+            horizontal
+            data={SHORTCUTS}
+            keyExtractor={(s) => s}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ padding: 8, gap: 8 }}
+            renderItem={({ item }) => (
+              <Pressable
+                style={[styles.shortcut, { backgroundColor: colors.accent, borderColor: colors.primary }]}
+                onPress={() => sendMessage(item)}
+              >
+                <Text style={[styles.shortcutText, { color: colors.primary }]}>{item}</Text>
+              </Pressable>
+            )}
+          />
         )}
 
-        {/* Input */}
         <View style={[styles.inputBar, { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: insets.bottom + (Platform.OS === "web" ? 34 : 0) + 8 }]}>
           <TextInput
             style={[styles.textInput, { backgroundColor: colors.input, borderColor: colors.border, color: colors.foreground }]}
@@ -244,16 +299,37 @@ export default function ChatDetailScreen() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+
+      <Modal visible={!!warning} transparent animationType="slide" onRequestClose={() => setWarning(null)}>
+        <View style={styles.warningOverlay}>
+          <View style={[styles.warningCard, { backgroundColor: colors.card }]}>
+            <View style={styles.warningHeader}>
+              <Ionicons name="warning-outline" size={28} color="#F59E0B" />
+              <Text style={[styles.warningTitle, { color: colors.foreground }]}>Message Policy Warning</Text>
+            </View>
+            <Text style={[styles.warningBody, { color: colors.mutedForeground }]}>
+              {warning?.type === "phone_number" && "Sharing phone numbers in chat violates our policy. Use the platform for all communications to stay protected."}
+              {warning?.type === "external_link" && "Sharing external links is not allowed. Keep all communication on Sellora for your safety."}
+              {warning?.type === "money_request" && "Requesting payments outside the platform is not allowed. Use Sellora's secure payment system."}
+              {warning?.type === "spam" && "Spam messages are not allowed on Sellora. Please keep conversations relevant and genuine."}
+              {warning?.type === "scam" && "Potential scam pattern detected. Continued violations will result in account suspension."}
+              {!["phone_number", "external_link", "money_request", "spam", "scam"].includes(warning?.type ?? "") && warning?.reason}
+            </Text>
+            <Text style={[styles.warningCount, { color: colors.mutedForeground }]}>
+              Repeated violations may result in account suspension.
+            </Text>
+            <Pressable
+              style={[styles.warningBtn, { backgroundColor: "#F59E0B" }]}
+              onPress={() => setWarning(null)}
+            >
+              <Text style={styles.warningBtnText}>I Understand</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
-
-const SHORTCUTS = [
-  "Is this still available?",
-  "What's your best price?",
-  "Can you deliver?",
-  "I'm interested!",
-];
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
@@ -280,4 +356,12 @@ const styles = StyleSheet.create({
   inputBar: { flexDirection: "row", alignItems: "flex-end", paddingHorizontal: 12, paddingTop: 10, gap: 8, borderTopWidth: 1 },
   textInput: { flex: 1, borderRadius: 20, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10, fontFamily: "Inter_400Regular", fontSize: 15, maxHeight: 100 },
   sendBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  warningOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
+  warningCard: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, gap: 14 },
+  warningHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
+  warningTitle: { fontFamily: "Inter_700Bold", fontSize: 18 },
+  warningBody: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 22 },
+  warningCount: { fontFamily: "Inter_400Regular", fontSize: 12, fontStyle: "italic" },
+  warningBtn: { height: 50, borderRadius: 14, alignItems: "center", justifyContent: "center", marginTop: 4 },
+  warningBtnText: { color: "#fff", fontFamily: "Inter_700Bold", fontSize: 16 },
 });
